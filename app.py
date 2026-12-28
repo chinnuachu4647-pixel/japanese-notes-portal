@@ -1847,6 +1847,7 @@ def learning_hub():
 # =========================================================
 # TRANSLATOR
 # =========================================================
+
 @app.route("/translator", methods=["GET", "POST"])
 def translator():
 
@@ -1862,87 +1863,77 @@ def translator():
         text = request.form.get("text", "").strip()
         direction = request.form.get("direction", "en_to_ja")
 
+        if direction not in ("en_to_ja", "ja_to_en"):
+            direction = "en_to_ja"
+
         if text:
 
-            if direction == "en_to_ja":
-                langpair = "en|ja"
-            else:
-                langpair = "ja|en"
+            source = "en" if direction == "en_to_ja" else "ja"
+            target = "ja" if direction == "en_to_ja" else "en"
 
+            # First attempt: Google Translate
             try:
-
                 response = requests.get(
-                    "https://api.mymemory.translated.net/get",
+                    "https://translate.googleapis.com/translate_a/single",
                     params={
-                        "q": text,
-                        "langpair": langpair,
-                        "de": "japaneselearningportal@example.com"
+                        "client": "gtx",
+                        "sl": source,
+                        "tl": target,
+                        "dt": "t",
+                        "q": text
                     },
-                    timeout=10
+                    headers={
+                        "User-Agent": "Mozilla/5.0"
+                    },
+                    timeout=20
                 )
 
-                print("MyMemory status:", response.status_code)
+                response.raise_for_status()
+                data = response.json()
 
-                if response.status_code == 200:
+                translated = ""
 
+                if data and data[0]:
+                    for item in data[0]:
+                        if item and item[0]:
+                            translated += item[0]
+
+                if translated.strip():
+                    result = translated.strip()
+
+            except Exception as error:
+                print("Google translation error:", error)
+
+            # Backup: MyMemory
+            if not result:
+                try:
+                    response = requests.get(
+                        "https://api.mymemory.translated.net/get",
+                        params={
+                            "q": text,
+                            "langpair": f"{source}|{target}"
+                        },
+                        timeout=20
+                    )
+
+                    response.raise_for_status()
                     data = response.json()
 
-                    # MyMemory may return the translation in either
-                    # responseData.translatedText or matches[].translation.
                     result = (
                         data.get("responseData", {})
                         .get("translatedText", "")
                         .strip()
                     )
 
-                    if not result:
-
-                        for match in data.get("matches", []):
-
-                            translation = match.get(
-                                "translation",
-                                ""
-                            )
-
-                            if translation:
-                                translation = str(translation).strip()
-
-                            if translation:
-                                result = translation
-                                break
-
-                    # Some MyMemory responses can contain HTML entities.
                     if result:
                         from html import unescape
                         result = unescape(result).strip()
 
-                    print("Translation result:", repr(result))
+                except Exception as error:
+                    print("MyMemory translation error:", error)
 
-                    if not result:
-
-                        if direction == "en_to_ja":
-                            result = "Translation not found."
-                        else:
-                            result = "翻訳が見つかりません。"
-
-                else:
-                    result = "Translation service unavailable."
-
-            except requests.RequestException as error:
-
-                print("Translation request error:", error)
-
-                result = (
-                    "Could not connect to the translation service."
-                )
-
-            except (ValueError, TypeError) as error:
-
-                print("Translation processing error:", error)
-
-                result = (
-                    "Could not process the translation."
-                )
+            if not result:
+                result = "Translation service is temporarily unavailable. Please try again."
 
     return render_template(
         "translator.html",
