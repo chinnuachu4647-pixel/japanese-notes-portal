@@ -1903,6 +1903,94 @@
             );
         }
 
+
+
+// Browser-side translation workaround
+const translatorForm = document.querySelector(".translator-form");
+
+if (translatorForm) {
+    translatorForm.addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        const text = document.getElementById("text").value.trim();
+        const direction = document.getElementById("directionInput").value;
+        const resultBox = document.getElementById("resultBox");
+        const button = translatorForm.querySelector('[type="submit"]');
+
+        if (!text) return;
+
+        const source = direction === "en_to_ja" ? "en" : "ja";
+        const target = direction === "en_to_ja" ? "ja" : "en";
+
+        button.disabled = true;
+        button.textContent = "Translating...";
+        resultBox.textContent = "Translating...";
+
+        try {
+            const url = new URL("https://translate.googleapis.com/translate_a/single");
+            url.search = new URLSearchParams({
+                client: "gtx",
+                sl: source,
+                tl: target,
+                dt: "t",
+                q: text
+            });
+
+            const response = await fetch(url);
+            if (!response.ok) throw new Error("Translation request failed");
+
+            const data = await response.json();
+            const translated = data[0]
+                .map(item => item[0] || "")
+                .join("");
+
+            if (!translated) throw new Error("Empty translation");
+
+            // Restore the translation output structure
+resultBox.innerHTML = "";
+
+const resultContent = document.createElement("div");
+resultContent.className = "result-content";
+resultContent.id = "resultContent";
+resultContent.textContent = translated;
+
+resultBox.appendChild(resultContent);
+
+// Restore Copy and Listen buttons
+let actions = resultBox.parentElement.querySelector(".output-actions");
+
+if (!actions) {
+    actions = document.createElement("div");
+    actions.className = "output-actions";
+    resultBox.after(actions);
+}
+
+actions.innerHTML = `
+    <button type="button" class="small-action" onclick="copyTranslation()">
+        <i class="fa-regular fa-copy"></i> Copy
+    </button>
+    <button type="button" class="small-action" onclick="speakTranslation()">
+        <i class="fa-solid fa-volume-high"></i> Listen
+    </button>
+`;
+
+// Refresh Japanese pronunciation buttons
+if (typeof updatePronunciation === "function") {
+    updatePronunciation();
+}
+
+        } catch (error) {
+            console.error(error);
+            resultBox.textContent =
+                "Translation unavailable. Please try again.";
+        } finally {
+            button.disabled = false;
+            button.innerHTML =
+                '<i class="fa-solid fa-language"></i> Translate';
+        }
+    });
+}
+
     </script>
 
 
