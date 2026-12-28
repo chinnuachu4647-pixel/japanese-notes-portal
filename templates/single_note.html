@@ -197,7 +197,7 @@
             position: relative;
             z-index: 2;
 
-            padding: 28px;
+            padding: 16px 24px;
 
             margin-bottom: 24px;
 
@@ -589,11 +589,7 @@
                  LESSON CONTENT
             ================================================== -->
 
-            <div class="lesson-content">
-
-                {{ note[3] }}
-
-            </div>
+            <div class="lesson-content">{{ note[3]|trim }}</div>
 
 
             <!-- =================================================
